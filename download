@@ -1,0 +1,1280 @@
+import { useState, useEffect } from "react";
+
+// ── CONFIG ─────────────────────────────────────────────────────────────────
+const ALIAS      = "prode.mundial.2026";   // ← tu alias real
+const WA_NUMBER  = "5491112345678";        // ← tu WhatsApp
+const ADMIN_PASS = "mundial2026";
+const LS_KEY     = "prode2026_v1";
+
+const PLANS = {
+  1: { name:"Starter", price:2500, canCreateTournament:false, maxTournaments:0, label:"Prode global · Solo unirse a torneos por invitación" },
+  2: { name:"Pro",     price:4000, canCreateTournament:true,  maxTournaments:1, label:"Prode global · Crear 1 torneo propio · Torneos abiertos" },
+  3: { name:"Max",     price:5000, canCreateTournament:true,  maxTournaments:3, label:"Prode global · Crear hasta 3 torneos · Todo incluido" },
+};
+
+const PRIZE_TYPES = ["💰 Dinero","🍕 Comida / Cena","🎁 Regalo","🏆 Trofeo","🍺 Bebidas","🎟 Entrada","✏️ Otro","Sin premio"];
+
+const FLAGS = {
+  "México":"🇲🇽","Sudáfrica":"🇿🇦","Corea del Sur":"🇰🇷","Rep. Checa":"🇨🇿",
+  "Canadá":"🇨🇦","Bosnia y Herz.":"🇧🇦","Qatar":"🇶🇦","Suiza":"🇨🇭",
+  "Brasil":"🇧🇷","Marruecos":"🇲🇦","Haití":"🇭🇹","Escocia":"🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+  "Estados Unidos":"🇺🇸","Paraguay":"🇵🇾","Australia":"🇦🇺","Turquía":"🇹🇷",
+  "Alemania":"🇩🇪","Curazao":"🇨🇼","Costa de Marfil":"🇨🇮","Ecuador":"🇪🇨",
+  "Países Bajos":"🇳🇱","Japón":"🇯🇵","Suecia":"🇸🇪","Túnez":"🇹🇳",
+  "Irán":"🇮🇷","Nueva Zelanda":"🇳🇿","Bélgica":"🇧🇪","Egipto":"🇪🇬",
+  "España":"🇪🇸","Cabo Verde":"🇨🇻","Arabia Saudita":"🇸🇦","Uruguay":"🇺🇾",
+  "Francia":"🇫🇷","Senegal":"🇸🇳","Irak":"🇮🇶","Noruega":"🇳🇴",
+  "Argentina":"🇦🇷","Argelia":"🇩🇿","Austria":"🇦🇹","Jordania":"🇯🇴",
+  "Portugal":"🇵🇹","RD Congo":"🇨🇩","Uzbekistán":"🇺🇿","Colombia":"🇨🇴",
+  "Inglaterra":"🏴󠁧󠁢󠁥󠁮󠁧󠁿","Croacia":"🇭🇷","Ghana":"🇬🇭","Panamá":"🇵🇦",
+};
+
+const GROUPS = {
+  A:{teams:["México","Sudáfrica","Corea del Sur","Rep. Checa"],matches:[
+    {id:"A1",home:"México",away:"Sudáfrica",date:"11 Jun",sede:"Azteca"},
+    {id:"A2",home:"Corea del Sur",away:"Rep. Checa",date:"11 Jun",sede:"Guadalajara"},
+    {id:"A3",home:"Rep. Checa",away:"Sudáfrica",date:"18 Jun",sede:"Atlanta"},
+    {id:"A4",home:"México",away:"Corea del Sur",date:"18 Jun",sede:"Guadalajara"},
+    {id:"A5",home:"Rep. Checa",away:"México",date:"24 Jun",sede:"Azteca"},
+    {id:"A6",home:"Sudáfrica",away:"Corea del Sur",date:"24 Jun",sede:"Monterrey"},
+  ]},
+  B:{teams:["Canadá","Bosnia y Herz.","Qatar","Suiza"],matches:[
+    {id:"B1",home:"Canadá",away:"Bosnia y Herz.",date:"12 Jun",sede:"Toronto"},
+    {id:"B2",home:"Qatar",away:"Suiza",date:"13 Jun",sede:"San Francisco"},
+    {id:"B3",home:"Suiza",away:"Bosnia y Herz.",date:"18 Jun",sede:"Los Ángeles"},
+    {id:"B4",home:"Canadá",away:"Qatar",date:"18 Jun",sede:"Vancouver"},
+    {id:"B5",home:"Suiza",away:"Canadá",date:"24 Jun",sede:"Vancouver"},
+    {id:"B6",home:"Bosnia y Herz.",away:"Qatar",date:"24 Jun",sede:"Seattle"},
+  ]},
+  C:{teams:["Brasil","Marruecos","Haití","Escocia"],matches:[
+    {id:"C1",home:"Brasil",away:"Marruecos",date:"13 Jun",sede:"Nueva York"},
+    {id:"C2",home:"Haití",away:"Escocia",date:"13 Jun",sede:"Boston"},
+    {id:"C3",home:"Escocia",away:"Marruecos",date:"19 Jun",sede:"Boston"},
+    {id:"C4",home:"Brasil",away:"Haití",date:"19 Jun",sede:"Filadelfia"},
+    {id:"C5",home:"Escocia",away:"Brasil",date:"24 Jun",sede:"Miami"},
+    {id:"C6",home:"Marruecos",away:"Haití",date:"26 Jun",sede:"Atlanta"},
+  ]},
+  D:{teams:["Estados Unidos","Paraguay","Australia","Turquía"],matches:[
+    {id:"D1",home:"Estados Unidos",away:"Paraguay",date:"12 Jun",sede:"Los Ángeles"},
+    {id:"D2",home:"Australia",away:"Turquía",date:"13 Jun",sede:"Vancouver"},
+    {id:"D3",home:"Turquía",away:"Paraguay",date:"19 Jun",sede:"San Francisco"},
+    {id:"D4",home:"Estados Unidos",away:"Australia",date:"19 Jun",sede:"Seattle"},
+    {id:"D5",home:"Turquía",away:"Estados Unidos",date:"26 Jun",sede:"Los Ángeles"},
+    {id:"D6",home:"Paraguay",away:"Australia",date:"25 Jun",sede:"San Francisco"},
+  ]},
+  E:{teams:["Alemania","Curazao","Costa de Marfil","Ecuador"],matches:[
+    {id:"E1",home:"Alemania",away:"Curazao",date:"14 Jun",sede:"Houston"},
+    {id:"E2",home:"Costa de Marfil",away:"Ecuador",date:"14 Jun",sede:"Filadelfia"},
+    {id:"E3",home:"Alemania",away:"Costa de Marfil",date:"20 Jun",sede:"Toronto"},
+    {id:"E4",home:"Curazao",away:"Ecuador",date:"20 Jun",sede:"Kansas City"},
+    {id:"E5",home:"Ecuador",away:"Alemania",date:"25 Jun",sede:"Nueva York"},
+    {id:"E6",home:"Curazao",away:"Costa de Marfil",date:"25 Jun",sede:"Filadelfia"},
+  ]},
+  F:{teams:["Países Bajos","Japón","Suecia","Túnez"],matches:[
+    {id:"F1",home:"Países Bajos",away:"Japón",date:"14 Jun",sede:"Dallas"},
+    {id:"F2",home:"Suecia",away:"Túnez",date:"14 Jun",sede:"Monterrey"},
+    {id:"F3",home:"Países Bajos",away:"Suecia",date:"20 Jun",sede:"Houston"},
+    {id:"F4",home:"Túnez",away:"Japón",date:"20 Jun",sede:"Monterrey"},
+    {id:"F5",home:"Japón",away:"Suecia",date:"25 Jun",sede:"Dallas"},
+    {id:"F6",home:"Túnez",away:"Países Bajos",date:"25 Jun",sede:"Kansas City"},
+  ]},
+  G:{teams:["Irán","Nueva Zelanda","Bélgica","Egipto"],matches:[
+    {id:"G1",home:"Irán",away:"Nueva Zelanda",date:"15 Jun",sede:"Los Ángeles"},
+    {id:"G2",home:"Bélgica",away:"Egipto",date:"15 Jun",sede:"Seattle"},
+    {id:"G3",home:"Bélgica",away:"Irán",date:"21 Jun",sede:"Los Ángeles"},
+    {id:"G4",home:"Nueva Zelanda",away:"Egipto",date:"21 Jun",sede:"Vancouver"},
+    {id:"G5",home:"Egipto",away:"Irán",date:"27 Jun",sede:"Seattle"},
+    {id:"G6",home:"Nueva Zelanda",away:"Bélgica",date:"27 Jun",sede:"Vancouver"},
+  ]},
+  H:{teams:["España","Cabo Verde","Arabia Saudita","Uruguay"],matches:[
+    {id:"H1",home:"España",away:"Cabo Verde",date:"15 Jun",sede:"Atlanta"},
+    {id:"H2",home:"Arabia Saudita",away:"Uruguay",date:"15 Jun",sede:"Miami"},
+    {id:"H3",home:"España",away:"Arabia Saudita",date:"21 Jun",sede:"Atlanta"},
+    {id:"H4",home:"Uruguay",away:"Cabo Verde",date:"21 Jun",sede:"Miami"},
+    {id:"H5",home:"Cabo Verde",away:"Arabia Saudita",date:"26 Jun",sede:"Houston"},
+    {id:"H6",home:"Uruguay",away:"España",date:"26 Jun",sede:"Guadalajara"},
+  ]},
+  I:{teams:["Francia","Senegal","Irak","Noruega"],matches:[
+    {id:"I1",home:"Francia",away:"Senegal",date:"16 Jun",sede:"Nueva York"},
+    {id:"I2",home:"Irak",away:"Noruega",date:"16 Jun",sede:"Boston"},
+    {id:"I3",home:"Francia",away:"Irak",date:"22 Jun",sede:"Filadelfia"},
+    {id:"I4",home:"Noruega",away:"Senegal",date:"22 Jun",sede:"Nueva York"},
+    {id:"I5",home:"Noruega",away:"Francia",date:"26 Jun",sede:"Boston"},
+    {id:"I6",home:"Senegal",away:"Irak",date:"26 Jun",sede:"Toronto"},
+  ]},
+  J:{teams:["Argentina","Argelia","Austria","Jordania"],matches:[
+    {id:"J1",home:"Argentina",away:"Argelia",date:"16 Jun",sede:"Kansas City"},
+    {id:"J2",home:"Austria",away:"Jordania",date:"16 Jun",sede:"San Francisco"},
+    {id:"J3",home:"Argentina",away:"Austria",date:"22 Jun",sede:"Dallas"},
+    {id:"J4",home:"Jordania",away:"Argelia",date:"23 Jun",sede:"San Francisco"},
+    {id:"J5",home:"Argelia",away:"Austria",date:"27 Jun",sede:"Kansas City"},
+    {id:"J6",home:"Jordania",away:"Argentina",date:"27 Jun",sede:"Dallas"},
+  ]},
+  K:{teams:["Portugal","RD Congo","Uzbekistán","Colombia"],matches:[
+    {id:"K1",home:"Portugal",away:"RD Congo",date:"17 Jun",sede:"Houston"},
+    {id:"K2",home:"Uzbekistán",away:"Colombia",date:"17 Jun",sede:"Azteca"},
+    {id:"K3",home:"Portugal",away:"Uzbekistán",date:"23 Jun",sede:"Houston"},
+    {id:"K4",home:"RD Congo",away:"Colombia",date:"23 Jun",sede:"Guadalajara"},
+    {id:"K5",home:"Colombia",away:"Portugal",date:"27 Jun",sede:"Miami"},
+    {id:"K6",home:"RD Congo",away:"Uzbekistán",date:"27 Jun",sede:"Atlanta"},
+  ]},
+  L:{teams:["Inglaterra","Croacia","Ghana","Panamá"],matches:[
+    {id:"L1",home:"Inglaterra",away:"Croacia",date:"17 Jun",sede:"Dallas"},
+    {id:"L2",home:"Ghana",away:"Panamá",date:"17 Jun",sede:"Toronto"},
+    {id:"L3",home:"Inglaterra",away:"Ghana",date:"23 Jun",sede:"Boston"},
+    {id:"L4",home:"Panamá",away:"Croacia",date:"23 Jun",sede:"Toronto"},
+    {id:"L5",home:"Panamá",away:"Inglaterra",date:"27 Jun",sede:"Nueva York"},
+    {id:"L6",home:"Croacia",away:"Ghana",date:"27 Jun",sede:"Filadelfia"},
+  ]},
+};
+
+const ALL_MATCHES = Object.values(GROUPS).flatMap(g => g.matches);
+
+function genCode() { return Math.random().toString(36).substring(2,8).toUpperCase(); }
+function calcPts(pred, real) {
+  if (!pred || !real) return 0;
+  const hg = Number(pred.homeGoals), ag = Number(pred.awayGoals);
+  const hasScore = pred.homeGoals !== "" && pred.homeGoals !== undefined && pred.awayGoals !== "" && pred.awayGoals !== undefined;
+  if (hasScore && hg === real.homeGoals && ag === real.awayGoals) return 3;
+  const sr = real.homeGoals > real.awayGoals ? "1" : real.homeGoals < real.awayGoals ? "2" : "X";
+  return pred.sign === sr ? 1 : 0;
+}
+function getTotalPts(preds, results) {
+  return Object.entries(results||{}).reduce((acc,[id,real]) => acc + calcPts(preds?.[id], real), 0);
+}
+
+// ── SCREENS ────────────────────────────────────────────────────────────────
+const S = {
+  LANDING:"landing", REGISTER:"register", PAYMENT:"payment",
+  PRODE:"prode", TOURNAMENTS:"tournaments",
+  TOURNAMENT_DETAIL:"tournament_detail", RANKING:"ranking", ADMIN:"admin",
+};
+
+const DEMO_TOURNAMENTS = [
+  {
+    id:"t1", name:"Prode del Trabajo 🏢", type:"closed",
+    prizeType:"💰 Dinero", prizeDesc:"$10.000 al ganador",
+    hasPrize:true, maxParticipants:null, code:"TRABA9",
+    members:[
+      {id:"u1",name:"Juan P.",status:"approved",preds:{}},
+      {id:"u2",name:"Sofía G.",status:"approved",preds:{}},
+      {id:"m3",name:"Marcos T.",status:"pending",preds:{}},
+    ],
+    results:{},
+  },
+  {
+    id:"t2", name:"Gran Prode Abierto ⚡", type:"open",
+    prizeType:"Sin premio", prizeDesc:"",
+    hasPrize:false, maxParticipants:100, code:"GRAN26",
+    members:[
+      {id:"u1",name:"Juan P.",status:"approved",preds:{}},
+      {id:"u3",name:"Laura M.",status:"approved",preds:{}},
+    ],
+    results:{},
+  },
+];
+
+export default function App() {
+  // ── Load / Save with localStorage ──────────────────────────────────────
+  function load(key, fallback) {
+    try { const v = localStorage.getItem(LS_KEY+"_"+key); return v ? JSON.parse(v) : fallback; }
+    catch { return fallback; }
+  }
+  function save(key, val) {
+    try { localStorage.setItem(LS_KEY+"_"+key, JSON.stringify(val)); } catch {}
+  }
+
+  const [screen, setScreen]   = useState(S.LANDING);
+  const [user, setUser]       = useState(() => load("user", null));
+  const [preds, setPreds]     = useState(() => load("preds", {}));
+  const [activeGrp, setActiveGrp] = useState("A");
+  const [savedOk, setSavedOk] = useState(false);
+  const [copied, setCopied]   = useState(null);
+  const [form, setForm]       = useState({name:"",email:"",plan:2});
+
+  const [tournaments, setTournaments] = useState(() => load("tournaments", DEMO_TOURNAMENTS));
+  const [currentTId, setCurrentTId]   = useState(null);
+  const [tTab, setTTab]               = useState("mis");
+  const [joinCode, setJoinCode]       = useState("");
+  const [joinError, setJoinError]     = useState("");
+  const [showCreateT, setShowCreateT] = useState(false);
+  const [createForm, setCreateForm]   = useState({
+    name:"", type:"closed", hasPrize:false,
+    prizeType:PRIZE_TYPES[0], prizeDesc:"", maxParticipants:"",
+  });
+
+  const [globalResults, setGlobalResults] = useState(() => load("globalResults", {}));
+  const [adminPass, setAdminPass]   = useState("");
+  const [adminOk, setAdminOk]       = useState(false);
+  const [adminTab, setAdminTab]     = useState("pagos");
+  const [adminGrp, setAdminGrp]     = useState("A");
+  const [allUsers, setAllUsers]     = useState(() => load("allUsers", [
+    {id:"u1",name:"Juan Pérez",email:"juan@gmail.com",plan:2,paid:true,preds:{J1:{sign:"1"}},wa:"1156781234"},
+    {id:"u2",name:"Sofía Gómez",email:"sofia@gmail.com",plan:1,paid:true,preds:{},wa:"1145671234"},
+    {id:"u3",name:"Marcos Torres",email:"marcos@gmail.com",plan:3,paid:false,preds:{},wa:"1134561234"},
+    {id:"u4",name:"Laura García",email:"laura@gmail.com",plan:2,paid:true,preds:{},wa:"1123451234"},
+  ]));
+
+  // ── Persist to localStorage on every change ────────────────────────────
+  useEffect(() => { save("user", user); }, [user]);
+  useEffect(() => { save("preds", preds); }, [preds]);
+  useEffect(() => { save("tournaments", tournaments); }, [tournaments]);
+  useEffect(() => { save("globalResults", globalResults); }, [globalResults]);
+  useEffect(() => { save("allUsers", allUsers); }, [allUsers]);
+
+  // ── Navigate to prode if user already registered ───────────────────────
+  useEffect(() => {
+    if (user?.paid && screen === S.LANDING) setScreen(S.PRODE);
+  }, []);
+
+  const currentT       = tournaments.find(t => t.id === currentTId);
+  const myTournaments  = tournaments.filter(t => t.members.some(m => m.id === user?.id) || t.ownerId === user?.id);
+  const openTournaments = tournaments.filter(t => t.type === "open");
+  const pendingUsers   = allUsers.filter(u => !u.paid);
+  const totalRevenue   = allUsers.filter(u=>u.paid).reduce((a,u)=>a+PLANS[u.plan].price,0);
+  const filledPreds    = Object.keys(preds).filter(k => preds[k]?.sign).length;
+  const totalMatches   = ALL_MATCHES.length;
+
+  // How many tournaments this user owns
+  const ownedTournaments = tournaments.filter(t => t.ownerId === user?.id).length;
+  const canCreateMore    = user && PLANS[user.plan]?.canCreateTournament && ownedTournaments < PLANS[user.plan]?.maxTournaments;
+
+  function handleRegister() {
+    if (!form.name || !form.email) return;
+    const u = {id:"u_"+Date.now(),name:form.name,email:form.email,plan:form.plan,paid:false,preds:{},wa:""};
+    setUser(u);
+    setAllUsers(p=>[...p,u]);
+    setScreen(S.PAYMENT);
+  }
+  function confirmPayment(uid) {
+    setAllUsers(p=>p.map(u=>u.id===uid?{...u,paid:true}:u));
+    if(user?.id===uid) setUser(u=>({...u,paid:true}));
+  }
+  function savePreds() {
+    setAllUsers(p=>p.map(u=>u.id===user?.id?{...u,preds}:u));
+    setUser(u=>({...u,preds}));
+    setSavedOk(true); setTimeout(()=>setSavedOk(false),2200);
+  }
+  function copyText(text, key) {
+    navigator.clipboard.writeText(text).then(()=>{setCopied(key);setTimeout(()=>setCopied(null),2000);});
+  }
+  function openWA(msg) { window.open(`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`,"_blank"); }
+  function openWAUser(u) {
+    const msg = `Hola ${u.name}! Te confirmo que tu pago para el Prode Mundial 2026 fue recibido. Tu cuenta ya está activa 🎉⚽`;
+    window.open(`https://wa.me/54${u.wa}?text=${encodeURIComponent(msg)}`,"_blank");
+  }
+  function resetAccount() {
+    if (!window.confirm("¿Seguro que querés borrar tu cuenta y empezar de nuevo?")) return;
+    ["user","preds","tournaments","globalResults","allUsers"].forEach(k => {
+      try { localStorage.removeItem(LS_KEY+"_"+k); } catch {}
+    });
+    window.location.reload();
+  }
+
+  function createTournament(fromAdmin = false) {
+    if (!createForm.name) return;
+    const isAdmin = fromAdmin || adminOk;
+    const t = {
+      id:"t_"+Date.now(),
+      name:createForm.name,
+      type:createForm.type,
+      ownerId: isAdmin ? "admin" : user?.id,
+      ownerName: isAdmin ? "Organizador" : user?.name,
+      hasPrize:createForm.hasPrize,
+      prizeType:createForm.hasPrize?createForm.prizeType:"Sin premio",
+      prizeDesc:createForm.hasPrize?createForm.prizeDesc:"",
+      maxParticipants:createForm.type==="open"&&createForm.maxParticipants?parseInt(createForm.maxParticipants):null,
+      code:genCode(),
+      members: isAdmin ? [] : [{id:user.id,name:user.name,status:"approved",preds:{}}],
+      results:{},
+    };
+    setTournaments(p=>[...p,t]);
+    setCreateForm({name:"",type:"closed",hasPrize:false,prizeType:PRIZE_TYPES[0],prizeDesc:"",maxParticipants:""});
+    setShowCreateT(false);
+    if (!isAdmin) { setCurrentTId(t.id); setScreen(S.TOURNAMENT_DETAIL); }
+  }
+  function deleteTournament(id) { setTournaments(p=>p.filter(t=>t.id!==id)); }
+
+  function joinByCode() {
+    const t = tournaments.find(t=>t.code===joinCode.toUpperCase().trim());
+    if (!t) { setJoinError("Código incorrecto."); return; }
+    if (t.members.some(m=>m.id===user?.id)) { setJoinError("Ya estás en ese torneo."); return; }
+    if (t.type==="open" && PLANS[user?.plan]?.name==="Starter") { setJoinError("Los torneos abiertos requieren plan Pro o Max."); return; }
+    if (t.type==="open" && t.maxParticipants && t.members.filter(m=>m.status==="approved").length>=t.maxParticipants) { setJoinError("El torneo está completo."); return; }
+    const newM = {id:user.id,name:user.name,status:t.type==="closed"?"pending":"approved",preds:{}};
+    setTournaments(p=>p.map(x=>x.id===t.id?{...x,members:[...x.members,newM]}:x));
+    setCurrentTId(t.id); setJoinCode(""); setJoinError("");
+    setScreen(S.TOURNAMENT_DETAIL);
+  }
+  function approveM(tId,mId) { setTournaments(p=>p.map(t=>t.id===tId?{...t,members:t.members.map(m=>m.id===mId?{...m,status:"approved"}:m)}:t)); }
+  function rejectM(tId,mId)  { setTournaments(p=>p.map(t=>t.id===tId?{...t,members:t.members.filter(m=>m.id!==mId)}:t)); }
+
+  return (
+    <div style={c.root}>
+      <style>{gStyles}</style>
+
+      {/* BOTTOM NAV */}
+      {user && (
+        <nav style={c.nav}>
+          {[
+            {icon:"⚽",label:"Prode",sc:S.PRODE},
+            {icon:"🏟",label:"Torneos",sc:S.TOURNAMENTS},
+            {icon:"🏅",label:"Ranking",sc:S.RANKING},
+            {icon:"⚙️",label:"Admin",sc:S.ADMIN},
+          ].map(({icon,label,sc})=>(
+            <button key={sc} onClick={()=>setScreen(sc)} style={{...c.nb,...(screen===sc?c.nba:{})}}>
+              <span style={c.ni}>{icon}</span>
+              <span style={c.nl}>{label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <div style={{paddingBottom:user?"80px":"0"}}>
+
+        {/* ════ LANDING ════ */}
+        {screen===S.LANDING && (
+          <div style={c.fade}>
+            <div style={c.hero}>
+              <div style={c.heroBall}>⚽</div>
+              <h1 style={c.heroTitle}>PRODE<br/><span style={c.gold}>MUNDIAL</span><br/>2026</h1>
+              <p style={c.heroSub}>Argentina · Fase de grupos · 36 partidos</p>
+              <div style={c.heroDates}>🗓 11 Jun — 27 Jun · USA · México · Canadá</div>
+            </div>
+            <div style={c.pad}>
+              {[
+                {icon:"⚽",t:"Solo fase de grupos",d:"Predecí los 36 partidos. 1 pt por signo correcto, 3 pts por resultado exacto."},
+                {icon:"🏟",t:"Torneos privados",d:"El organizador crea torneos cerrados o abiertos. Vos te unís con un código."},
+                {icon:"🏆",t:"El pozo es tuyo",d:"El que más puntos junta en cada torneo se lleva el premio que puso el organizador."},
+              ].map(f=>(
+                <div key={f.t} style={c.featureCard}>
+                  <span style={c.featureIcon}>{f.icon}</span>
+                  <div><div style={c.featureTitle}>{f.t}</div><div style={c.featureSub}>{f.d}</div></div>
+                </div>
+              ))}
+
+              <div style={c.sectionLabel}>PLANES</div>
+              {Object.entries(PLANS).map(([k,plan])=>(
+                <div key={k} style={{...c.planCard,...(k==="2"?c.planFeatured:{})}}>
+                  {k==="2"&&<div style={c.planBadge}>⭐ MÁS POPULAR</div>}
+                  <div style={c.planRow}>
+                    <div>
+                      <div style={c.planName}>{plan.name}</div>
+                      <div style={c.planDesc}>{plan.label}</div>
+                    </div>
+                    <div style={c.planPrice}>${plan.price.toLocaleString()}</div>
+                  </div>
+                </div>
+              ))}
+              <button onClick={()=>setScreen(S.REGISTER)} style={{...c.btnPrimary,marginTop:"1.25rem"}}>
+                Quiero jugar →
+              </button>
+              <p style={{textAlign:"center",fontSize:"0.78rem",color:"#4A4A55",marginTop:"0.5rem"}}>Pago único · Toda la fase de grupos</p>
+            </div>
+          </div>
+        )}
+
+        {/* ════ REGISTER ════ */}
+        {screen===S.REGISTER && (
+          <div style={{...c.pad,...c.fade}}>
+            <Btn onClick={()=>setScreen(S.LANDING)} style={c.backBtn}>← Volver</Btn>
+            <h2 style={c.pageTitle}>Crear cuenta</h2>
+            <p style={c.pageSub}>Completá tus datos para empezar</p>
+            <Field label="Tu nombre" value={form.name} placeholder="Ej: Juan Pérez" onChange={v=>setForm(f=>({...f,name:v}))}/>
+            <Field label="Email" value={form.email} placeholder="juan@gmail.com" type="email" onChange={v=>setForm(f=>({...f,email:v}))}/>
+            <div style={c.fg}>
+              <label style={c.label}>Elegí tu plan</label>
+              <div style={c.planGrid}>
+                {Object.entries(PLANS).map(([k,plan])=>(
+                  <button key={k} onClick={()=>setForm(f=>({...f,plan:parseInt(k)}))}
+                    style={{...c.planOpt,...(form.plan===parseInt(k)?c.planOptA:{})}}>
+                    <div style={c.planOptName}>{plan.name}</div>
+                    <div style={c.planOptDesc}>{k==="1"?"Solo prode":"Prode + Torneos abiertos"}</div>
+                    <div style={c.planOptPrice}>${plan.price.toLocaleString()}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={c.planNote}>
+              {form.plan===1 && "⚽ Jugás el prode global y podés unirte a torneos si el organizador te invita."}
+              {form.plan===2 && "⚽ Jugás el prode global y podés crear 1 torneo propio (abierto o cerrado)."}
+              {form.plan===3 && "⚽ Jugás el prode global y podés crear hasta 3 torneos propios. Todo incluido."}
+            </div>
+            <button onClick={handleRegister} style={{...c.btnPrimary,opacity:(!form.name||!form.email)?0.4:1}} disabled={!form.name||!form.email}>
+              Continuar al pago →
+            </button>
+          </div>
+        )}
+
+        {/* ════ PAYMENT ════ */}
+        {screen===S.PAYMENT && user && (
+          <div style={{...c.pad,...c.fade}}>
+            <h2 style={c.pageTitle}>💳 Pago</h2>
+            <p style={c.pageSub}>Transferí y avisanos por WhatsApp</p>
+            <div style={c.payBox}>
+              <Row l="Plan" v={PLANS[user.plan].name}/>
+              <Row l="Total" v={`$${PLANS[user.plan].price.toLocaleString()}`} gold/>
+            </div>
+            <div style={c.aliasBox}>
+              <div style={c.aliasLbl}>ALIAS DE TRANSFERENCIA</div>
+              <div style={c.aliasRow}>
+                <div style={c.aliasVal}>{ALIAS}</div>
+                <button onClick={()=>copyText(ALIAS,"alias")} style={c.copyBtn}>{copied==="alias"?"✅":"📋"}</button>
+              </div>
+              {copied==="alias"&&<div style={c.copiedMsg}>¡Alias copiado!</div>}
+            </div>
+            <div style={{marginBottom:"1.25rem"}}>
+              {["Abrí tu homebanking o Mercado Pago",`Transferí $${PLANS[user.plan].price.toLocaleString()} al alias de arriba`,"Volvé acá y avisanos por WhatsApp"].map((s,i)=>(
+                <div key={i} style={c.step}>
+                  <div style={c.stepNum}>{i+1}</div>
+                  <div style={c.stepTxt}>{s}</div>
+                </div>
+              ))}
+            </div>
+            <button onClick={()=>openWA(`Hola! Transferí $${PLANS[user.plan].price.toLocaleString()} para el Prode Mundial 2026.\n\nNombre: ${user.name}\nEmail: ${user.email}\nPlan: ${PLANS[user.plan].name}\n\nAdjunto comprobante!`)} style={c.btnWA}>
+              <span>📲</span> Ya pagué — Avisar por WhatsApp
+            </button>
+            <p style={c.payNote}>Una vez que confirmemos el pago tu cuenta queda activa.</p>
+            <button onClick={()=>{confirmPayment(user.id);setScreen(S.PRODE);}} style={c.btnDemo}>[Demo] Activar sin pagar</button>
+          </div>
+        )}
+
+        {/* ════ PRODE GLOBAL ════ */}
+        {screen===S.PRODE && (
+          <div style={c.fade}>
+            {!user ? (
+              <EmptyState icon="🔒" text="Necesitás una cuenta para completar el prode">
+                <button onClick={()=>setScreen(S.REGISTER)} style={c.btnPrimary}>Registrarme</button>
+              </EmptyState>
+            ) : !user.paid ? (
+              <EmptyState icon="⏳" text="Tu pago está pendiente de confirmación">
+                <button onClick={()=>setScreen(S.PAYMENT)} style={c.btnWA}>📲 Completar pago</button>
+              </EmptyState>
+            ) : (
+              <div>
+                {/* Sticky header */}
+                <div style={c.prodeBar}>
+                  <div style={c.prodeBarTop}>
+                    <div>
+                      <div style={c.prodeBarTitle}>⚽ Prode — Fase de grupos</div>
+                      <div style={c.prodeBarSub}>{filledPreds}/{totalMatches} partidos completados</div>
+                    </div>
+                    <button onClick={savePreds} style={{...c.btnSave,...(savedOk?c.btnSaveOk:{})}}>
+                      {savedOk?"✅ Guardado":"Guardar"}
+                    </button>
+                  </div>
+                  <div style={c.progBar}><div style={{...c.progFill,width:`${Math.round(filledPreds/totalMatches*100)}%`}}/></div>
+                </div>
+
+                {/* Group tabs */}
+                <div style={c.grpTabsWrap}>
+                  {Object.keys(GROUPS).map(g=>{
+                    const done=GROUPS[g].matches.filter(m=>preds[m.id]?.sign).length;
+                    return(
+                      <button key={g} onClick={()=>setActiveGrp(g)} style={{...c.grpTab,...(activeGrp===g?c.grpTabA:{})}}>
+                        Gr.{g}{done===GROUPS[g].matches.length&&<span style={{color:"#4CD97B",marginLeft:"3px",fontSize:"0.65rem"}}>✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={c.pad}>
+                  <div style={c.grpHeader}>
+                    <span style={c.grpTitle}>Grupo {activeGrp}</span>
+                    <span style={c.grpTeams}>{GROUPS[activeGrp].teams.map(t=>`${FLAGS[t]||"🏳️"} ${t}`).join(" · ")}</span>
+                  </div>
+                  {GROUPS[activeGrp].matches.map(m=>(
+                    <MatchCard key={m.id} match={m} value={preds[m.id]} real={globalResults[m.id]}
+                      onChange={v=>setPreds(p=>({...p,[m.id]:v}))}/>
+                  ))}
+                  <button onClick={savePreds} style={{...c.btnPrimary,...(savedOk?{background:"#27AE60"}:{}),marginTop:"0.5rem"}}>
+                    {savedOk?"✅ ¡Guardado!":"💾 Guardar prode"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ════ TORNEOS ════ */}
+        {screen===S.TOURNAMENTS && (
+          <div style={{...c.pad,...c.fade}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"1rem"}}>
+              <h2 style={{...c.pageTitle,marginBottom:0}}>Torneos</h2>
+              {canCreateMore && (
+                <button onClick={()=>setShowCreateT(v=>!v)} style={c.btnSmall}>
+                  {showCreateT?"Cancelar":"+ Crear"}
+                </button>
+              )}
+            </div>
+
+            {/* Create form for Pro/Max users */}
+            {showCreateT && canCreateMore && (
+              <div style={c.createBox}>
+                <div style={c.createBoxTitle}>
+                  Nuevo torneo
+                  <span style={{fontSize:"0.72rem",color:"#7A7060",fontWeight:"400",marginLeft:"0.5rem"}}>
+                    ({ownedTournaments}/{PLANS[user.plan].maxTournaments} creados)
+                  </span>
+                </div>
+                <Field label="Nombre del torneo" value={createForm.name}
+                  placeholder="Ej: Prode del trabajo" onChange={v=>setCreateForm(f=>({...f,name:v}))}/>
+                <div style={c.fg}>
+                  <label style={c.label}>Tipo</label>
+                  <div style={c.typeGrid}>
+                    <button onClick={()=>setCreateForm(f=>({...f,type:"closed"}))}
+                      style={{...c.typeBtn,...(createForm.type==="closed"?c.typeBtnA:{})}}>
+                      <span style={{fontSize:"1.1rem"}}>🔒</span>
+                      <div style={c.typeBtnTitle}>Cerrado</div>
+                      <div style={c.typeBtnDesc}>Solo los que vos invitás. Aprobás manualmente.</div>
+                    </button>
+                    <button onClick={()=>setCreateForm(f=>({...f,type:"open"}))}
+                      style={{...c.typeBtn,...(createForm.type==="open"?c.typeBtnA:{})}}>
+                      <span style={{fontSize:"1.1rem"}}>🌐</span>
+                      <div style={c.typeBtnTitle}>Abierto</div>
+                      <div style={c.typeBtnDesc}>Cualquier Pro/Max puede unirse con el código.</div>
+                    </button>
+                  </div>
+                </div>
+                {createForm.type==="open" && (
+                  <Field label="Límite de participantes (opcional)" value={createForm.maxParticipants}
+                    placeholder="Ej: 30" type="number" onChange={v=>setCreateForm(f=>({...f,maxParticipants:v}))}/>
+                )}
+                <div style={c.fg}>
+                  <label style={c.label}>¿Tiene premio?</label>
+                  <div style={{display:"flex",gap:"0.5rem"}}>
+                    <button onClick={()=>setCreateForm(f=>({...f,hasPrize:true}))}
+                      style={{...c.toggleBtn,...(createForm.hasPrize?c.toggleBtnA:{})}}>🏆 Sí, tiene premio</button>
+                    <button onClick={()=>setCreateForm(f=>({...f,hasPrize:false}))}
+                      style={{...c.toggleBtn,...(!createForm.hasPrize?c.toggleBtnA:{})}}>Sin premio</button>
+                  </div>
+                </div>
+                {createForm.hasPrize && (
+                  <>
+                    <div style={c.fg}>
+                      <label style={c.label}>Tipo de premio</label>
+                      <div style={c.prizeTypeGrid}>
+                        {PRIZE_TYPES.filter(p=>p!=="Sin premio").map(pt=>(
+                          <button key={pt} onClick={()=>setCreateForm(f=>({...f,prizeType:pt}))}
+                            style={{...c.prizeTypeBtn,...(createForm.prizeType===pt?c.prizeTypeBtnA:{})}}>
+                            {pt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <Field label="Descripción del premio" value={createForm.prizeDesc}
+                      placeholder="Ej: $5.000 al ganador"
+                      onChange={v=>setCreateForm(f=>({...f,prizeDesc:v}))}/>
+                  </>
+                )}
+                <div style={c.prizeNote}>📌 El premio lo gestionás vos fuera de la app.</div>
+                <button onClick={()=>createTournament(false)}
+                  style={{...c.btnPrimary,opacity:!createForm.name?0.4:1}} disabled={!createForm.name}>
+                  Crear torneo →
+                </button>
+              </div>
+            )}
+
+            {/* Tabs */}
+            <div style={c.tabs}>
+              {[{k:"mis",l:"Mis torneos"},{k:"explorar",l:"Abiertos"},{k:"unirse",l:"Unirme"}].map(t=>(
+                <button key={t.k} onClick={()=>setTTab(t.k)} style={{...c.tab,...(tTab===t.k?c.tabA:{})}}>{t.l}</button>
+              ))}
+            </div>
+
+            {tTab==="mis" && (
+              <div>
+                {!user?.paid ? (
+                  <EmptyState icon="🔒" text="Necesitás una cuenta activa">
+                    <button onClick={()=>setScreen(S.REGISTER)} style={c.btnPrimary}>Registrarme</button>
+                  </EmptyState>
+                ) : myTournaments.length===0 ? (
+                  <EmptyState icon="🏟" text={
+                    canCreateMore
+                      ? "No tenés torneos todavía. ¡Creá el tuyo!"
+                      : "No estás en ningún torneo. Pedile el código al organizador o explorá los abiertos."
+                  }>
+                    {canCreateMore
+                      ? <button onClick={()=>setShowCreateT(true)} style={c.btnPrimary}>+ Crear mi torneo</button>
+                      : <button onClick={()=>setTTab("unirse")} style={c.btnPrimary}>Unirme con código</button>
+                    }
+                  </EmptyState>
+                ) : (
+                  myTournaments.map(t=>(
+                    <TCard key={t.id} t={t} userId={user?.id}
+                      onOpen={()=>{setCurrentTId(t.id);setScreen(S.TOURNAMENT_DETAIL);}}/>
+                  ))
+                )}
+                {!canCreateMore && user?.paid && PLANS[user.plan]?.canCreateTournament && (
+                  <div style={{...c.infoBox,marginTop:"0.75rem",fontSize:"0.78rem"}}>
+                    ℹ️ Llegaste al límite de torneos de tu plan ({PLANS[user.plan].maxTournaments}). Para crear más, actualizá al plan Max.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tTab==="explorar" && (
+              <div>
+                <p style={{fontSize:"0.82rem",color:"#5A5A6A",marginBottom:"1rem"}}>
+                  Torneos abiertos para jugadores con plan <strong style={{color:"#E8E4D9"}}>Pro</strong> o <strong style={{color:"#E8E4D9"}}>Max</strong>.
+                </p>
+                {openTournaments.length===0 ? (
+                  <EmptyState icon="🔍" text="No hay torneos abiertos por ahora. El organizador publicará los próximos torneos acá."/>
+                ) : openTournaments.map(t=>(
+                  <TCard key={t.id} t={t} userId={user?.id}
+                    onOpen={()=>{setCurrentTId(t.id);setScreen(S.TOURNAMENT_DETAIL);}}/>
+                ))}
+              </div>
+            )}
+
+            {tTab==="unirse" && (
+              <div>
+                <p style={{fontSize:"0.85rem",color:"#5A5A6A",marginBottom:"1.1rem"}}>Ingresá el código que te compartió el organizador.</p>
+                {!user?.paid ? (
+                  <div style={c.infoBox}>⚠️ Necesitás tener el pago confirmado para unirte.</div>
+                ) : (
+                  <>
+                    <Field label="Código del torneo" value={joinCode} placeholder="Ej: TRABA9"
+                      onChange={v=>{setJoinCode(v.toUpperCase());setJoinError("");}}/>
+                    {joinError&&<div style={c.errorBox}>{joinError}</div>}
+                    <button onClick={joinByCode} style={{...c.btnPrimary,opacity:!joinCode?0.4:1}} disabled={!joinCode}>
+                      Unirme →
+                    </button>
+                    <div style={{...c.infoBox,marginTop:"1rem"}}>
+                      <p style={{fontSize:"0.78rem",color:"#5A5A6A",lineHeight:1.6}}>
+                        🔒 <strong style={{color:"#E8E4D9"}}>Torneo cerrado:</strong> tu solicitud queda pendiente hasta que el organizador la apruebe.<br/><br/>
+                        🌐 <strong style={{color:"#E8E4D9"}}>Torneo abierto:</strong> entrás directo si hay cupo. Requiere plan Pro o Max.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ════ DETALLE TORNEO ════ */}
+        {screen===S.TOURNAMENT_DETAIL && currentT && (
+          <div style={{...c.pad,...c.fade}}>
+            <Btn onClick={()=>setScreen(S.TOURNAMENTS)} style={c.backBtn}>← Torneos</Btn>
+            <div style={c.tDetailHead}>
+              <div>
+                <h2 style={c.pageTitle}>{currentT.name}</h2>
+                <div style={{display:"flex",gap:"0.35rem",marginTop:"0.3rem",flexWrap:"wrap"}}>
+                  <span style={currentT.type==="open"?c.openBadge:c.closedBadge}>
+                    {currentT.type==="open"?"🌐 Abierto":"🔒 Cerrado"}
+                  </span>
+                </div>
+              </div>
+              <button onClick={()=>{
+                const txt=`⚽ ¡Sumate al torneo del Prode Mundial 2026!\n🏟 ${currentT.name}\n🔑 Código: ${currentT.code}${currentT.hasPrize?`\n🏆 Premio: ${currentT.prizeType} — ${currentT.prizeDesc}`:""}\n\nIngresá a la app y usá el código para unirte.`;
+                copyText(txt,"tshare");
+              }} style={c.shareBtn}>{copied==="tshare"?"✅":"📲"}</button>
+            </div>
+
+            {/* Stats */}
+            <div style={c.tStatGrid}>
+              <InfoBox l="Código" v={currentT.code} c="#F5C842"/>
+              <InfoBox l="Jugadores" v={`${currentT.members.filter(m=>m.status==="approved").length}${currentT.maxParticipants?`/${currentT.maxParticipants}`:""}`}/>
+              <InfoBox l="Tipo" v={currentT.type==="open"?"Abierto":"Cerrado"}/>
+              <InfoBox l="Premio" v={currentT.hasPrize?currentT.prizeType:"Sin premio"} c={currentT.hasPrize?"#4CD97B":"#5A5A6A"}/>
+            </div>
+
+            {/* Premio */}
+            {currentT.hasPrize && (
+              <div style={c.prizeBox}>
+                <div style={c.prizeLbl}>🏆 PREMIO</div>
+                <div style={c.prizeType}>{currentT.prizeType}</div>
+                <div style={c.prizeDesc}>{currentT.prizeDesc}</div>
+                <div style={c.prizeDisc}>El premio es gestionado por el organizador fuera de la app.</div>
+              </div>
+            )}
+
+            {/* Pendientes */}
+            {currentT.members.filter(m=>m.status==="pending").length>0 && (
+              <div style={c.pendingBox}>
+                <div style={c.sectionLabel}>⏳ SOLICITUDES PENDIENTES</div>
+                {currentT.members.filter(m=>m.status==="pending").map(m=>(
+                  <div key={m.id} style={c.pendingRow}>
+                    <Av name={m.name}/>
+                    <span style={{flex:1,fontSize:"0.9rem"}}>{m.name}</span>
+                    <button onClick={()=>approveM(currentT.id,m.id)} style={c.btnApprove}>✓</button>
+                    <button onClick={()=>rejectM(currentT.id,m.id)} style={c.btnReject}>✗</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Ranking — solo participantes aprobados o si sos el admin */}
+            {(currentT.members.some(m=>m.id===user?.id&&m.status==="approved") || adminOk) ? (
+              <div>
+                <div style={c.sectionLabel}>🏅 RANKING</div>
+                {currentT.members.filter(m=>m.status==="approved").map((m,i)=>(
+                  <div key={m.id} style={{...c.rankRow,...(i===0?c.rankFirst:{})}}>
+                    <span style={c.rankPos}>{i===0?"🥇":i===1?"🥈":i===2?"🥉":`#${i+1}`}</span>
+                    <Av name={m.name}/>
+                    <span style={{flex:1,fontWeight:"600",fontSize:"0.88rem"}}>{m.name}</span>
+                    <span style={c.rankPts}>{getTotalPts(m.preds,currentT.results)} pts</span>
+                  </div>
+                ))}
+              </div>
+            ) : currentT.members.some(m=>m.id===user?.id&&m.status==="pending") ? (
+              <div style={c.infoBox}>⏳ Tu solicitud está pendiente. El organizador te tiene que aprobar para ver el ranking.</div>
+            ) : null}
+          </div>
+        )}
+
+        {/* ════ RANKING GLOBAL ════ */}
+        {screen===S.RANKING && (
+          <div style={{...c.pad,...c.fade}}>
+            <h2 style={c.pageTitle}>🏅 Ranking global</h2>
+            <p style={c.pageSub}>Fase de grupos — todos los jugadores</p>
+            {[...allUsers].filter(u=>u.paid)
+              .sort((a,b)=>getTotalPts(b.preds,globalResults)-getTotalPts(a.preds,globalResults))
+              .map((u,i)=>(
+                <div key={u.id} style={{...c.rankRow,...(i===0?c.rankFirst:{})}}>
+                  <span style={c.rankPos}>{i===0?"🥇":i===1?"🥈":i===2?"🥉":`#${i+1}`}</span>
+                  <Av name={u.name}/>
+                  <div style={{flex:1}}>
+                    <div style={{fontWeight:"600",fontSize:"0.88rem"}}>{u.name}</div>
+                    <div style={{fontSize:"0.72rem",color:"#5A5A6A"}}>{PLANS[u.plan]?.name}</div>
+                  </div>
+                  <span style={c.rankPts}>{getTotalPts(u.preds,globalResults)} pts</span>
+                </div>
+            ))}
+          </div>
+        )}
+
+        {/* ════ ADMIN ════ */}
+        {screen===S.ADMIN && (
+          <div style={{...c.pad,...c.fade}}>
+            <h2 style={c.pageTitle}>⚙️ Admin</h2>
+            {!adminOk ? (
+              <div>
+                <Field label="Contraseña" value={adminPass} placeholder="••••••••" type="password" onChange={v=>setAdminPass(v)}/>
+                <button onClick={()=>adminPass===ADMIN_PASS&&setAdminOk(true)} style={c.btnPrimary}>Ingresar</button>
+                <p style={{textAlign:"center",fontSize:"0.75rem",color:"#555",marginTop:"0.75rem"}}>Demo: mundial2026</p>
+              </div>
+            ) : (
+              <div>
+                {/* Admin tabs */}
+                <div style={c.adminTabs}>
+                  {[{k:"pagos",l:"💰 Pagos"},{k:"torneos",l:"🏟 Torneos"},{k:"resultados",l:"📋 Resultados"},{k:"stats",l:"📊 Stats"}].map(t=>(
+                    <button key={t.k} onClick={()=>setAdminTab(t.k)} style={{...c.adminTab,...(adminTab===t.k?c.adminTabA:{})}}>{t.l}</button>
+                  ))}
+                </div>
+
+                {/* ── PAGOS ── */}
+                {adminTab==="pagos" && (
+                  <div>
+                    {pendingUsers.length>0&&<div style={c.alertBox}>⚠️ {pendingUsers.length} pago{pendingUsers.length>1?"s":""} pendiente{pendingUsers.length>1?"s":""}</div>}
+                    {allUsers.map(u=>(
+                      <div key={u.id} style={c.adminPayRow}>
+                        <Av name={u.name}/>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontWeight:"600",fontSize:"0.85rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{u.name}</div>
+                          <div style={{fontSize:"0.7rem",color:"#666"}}>{u.email} · {PLANS[u.plan]?.name}</div>
+                        </div>
+                        <div style={{display:"flex",gap:"0.4rem",alignItems:"center",flexShrink:0}}>
+                          {u.paid ? (
+                            <>
+                              <span style={{fontSize:"0.72rem",color:"#4CD97B",fontWeight:"700"}}>✅ ${PLANS[u.plan]?.price.toLocaleString()}</span>
+                              {u.wa && <button onClick={()=>openWAUser(u)} style={c.btnWASmall}>📲</button>}
+                            </>
+                          ) : (
+                            <button onClick={()=>confirmPayment(u.id)} style={c.btnConfirm}>Confirmar ✓</button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* ── TORNEOS (admin crea y gestiona) ── */}
+                {adminTab==="torneos" && (
+                  <div>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"1rem"}}>
+                      <div>
+                        <div style={{fontWeight:"700",fontSize:"0.95rem"}}>{tournaments.length} torneo{tournaments.length!==1?"s":""}</div>
+                        <div style={{fontSize:"0.75rem",color:"#5A5A6A"}}>Todos los torneos de la plataforma</div>
+                      </div>
+                      <button onClick={()=>setShowCreateT(v=>!v)} style={c.btnSmall}>
+                        {showCreateT?"Cancelar":"+ Nuevo torneo"}
+                      </button>
+                    </div>
+
+                    {/* Formulario crear torneo */}
+                    {showCreateT && (
+                      <div style={c.createBox}>
+                        <div style={c.createBoxTitle}>Crear nuevo torneo</div>
+
+                        <Field label="Nombre del torneo" value={createForm.name}
+                          placeholder="Ej: Prode del Trabajo" onChange={v=>setCreateForm(f=>({...f,name:v}))}/>
+
+                        <div style={c.fg}>
+                          <label style={c.label}>Tipo</label>
+                          <div style={c.typeGrid}>
+                            <button onClick={()=>setCreateForm(f=>({...f,type:"closed"}))}
+                              style={{...c.typeBtn,...(createForm.type==="closed"?c.typeBtnA:{})}}>
+                              <span style={{fontSize:"1.2rem"}}>🔒</span>
+                              <div style={c.typeBtnTitle}>Cerrado</div>
+                              <div style={c.typeBtnDesc}>Invitación manual. Vos aprobás cada solicitud.</div>
+                            </button>
+                            <button onClick={()=>setCreateForm(f=>({...f,type:"open"}))}
+                              style={{...c.typeBtn,...(createForm.type==="open"?c.typeBtnA:{})}}>
+                              <span style={{fontSize:"1.2rem"}}>🌐</span>
+                              <div style={c.typeBtnTitle}>Abierto</div>
+                              <div style={c.typeBtnDesc}>Cualquier Pro/Max puede unirse con el código.</div>
+                            </button>
+                          </div>
+                        </div>
+
+                        {createForm.type==="open" && (
+                          <Field label="Límite de participantes (opcional)" value={createForm.maxParticipants}
+                            placeholder="Ej: 50" type="number" onChange={v=>setCreateForm(f=>({...f,maxParticipants:v}))}/>
+                        )}
+
+                        <div style={c.fg}>
+                          <label style={c.label}>¿Tiene premio?</label>
+                          <div style={{display:"flex",gap:"0.5rem"}}>
+                            <button onClick={()=>setCreateForm(f=>({...f,hasPrize:true}))}
+                              style={{...c.toggleBtn,...(createForm.hasPrize?c.toggleBtnA:{})}}>
+                              🏆 Sí, tiene premio
+                            </button>
+                            <button onClick={()=>setCreateForm(f=>({...f,hasPrize:false}))}
+                              style={{...c.toggleBtn,...(!createForm.hasPrize?c.toggleBtnA:{})}}>
+                              Sin premio
+                            </button>
+                          </div>
+                        </div>
+
+                        {createForm.hasPrize && (
+                          <>
+                            <div style={c.fg}>
+                              <label style={c.label}>Tipo de premio</label>
+                              <div style={c.prizeTypeGrid}>
+                                {PRIZE_TYPES.filter(p=>p!=="Sin premio").map(pt=>(
+                                  <button key={pt} onClick={()=>setCreateForm(f=>({...f,prizeType:pt}))}
+                                    style={{...c.prizeTypeBtn,...(createForm.prizeType===pt?c.prizeTypeBtnA:{})}}>
+                                    {pt}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <Field label="Descripción del premio" value={createForm.prizeDesc}
+                              placeholder="Ej: $10.000 al ganador, asado para el top 3..."
+                              onChange={v=>setCreateForm(f=>({...f,prizeDesc:v}))}/>
+                          </>
+                        )}
+
+                        <div style={c.prizeNote}>
+                          📌 El premio es gestionado por vos fuera de la app. Los participantes ven la descripción que cargues.
+                        </div>
+
+                        <button onClick={()=>createTournament(true)}
+                          style={{...c.btnPrimary,opacity:!createForm.name?0.4:1}}
+                          disabled={!createForm.name}>
+                          Crear torneo →
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Lista de torneos */}
+                    {tournaments.map(t=>{
+                      const approved=t.members.filter(m=>m.status==="approved").length;
+                      const pending=t.members.filter(m=>m.status==="pending").length;
+                      return (
+                        <div key={t.id} style={c.adminTCard}>
+                          <div style={c.adminTCardTop}>
+                            <div style={{flex:1,minWidth:0}}>
+                              <div style={{fontWeight:"700",fontSize:"0.92rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.name}</div>
+                              <div style={{display:"flex",gap:"0.3rem",marginTop:"0.3rem",flexWrap:"wrap"}}>
+                                <span style={t.type==="open"?c.openBadge:c.closedBadge}>{t.type==="open"?"🌐 Abierto":"🔒 Cerrado"}</span>
+                                {t.hasPrize&&<span style={c.prizeBadge}>{t.prizeType}</span>}
+                              </div>
+                            </div>
+                            <button onClick={()=>deleteTournament(t.id)} style={c.btnDelete}>🗑</button>
+                          </div>
+                          <div style={c.adminTCardBody}>
+                            <div style={c.adminTStat}>
+                              <span style={c.adminTStatV}>{approved}{t.maxParticipants?`/${t.maxParticipants}`:""}</span>
+                              <span style={c.adminTStatL}>jugadores</span>
+                            </div>
+                            {pending>0&&(
+                              <div style={c.adminTStat}>
+                                <span style={{...c.adminTStatV,color:"#E09600"}}>{pending}</span>
+                                <span style={c.adminTStatL}>pendientes</span>
+                              </div>
+                            )}
+                            <div style={c.adminTStat}>
+                              <span style={{...c.adminTStatV,color:"#F5C842",fontSize:"0.85rem"}}>{t.code}</span>
+                              <span style={c.adminTStatL}>código</span>
+                            </div>
+                          </div>
+                          {/* Share button */}
+                          <button onClick={()=>{
+                            const txt=`⚽ ¡Sumate al torneo del Prode Mundial 2026!\n🏟 ${t.name}\n${t.type==="open"?"🌐 Torneo abierto":"🔒 Torneo cerrado (pedí ser aprobado)"}\n🔑 Código: ${t.code}${t.hasPrize?`\n🏆 Premio: ${t.prizeType} — ${t.prizeDesc}`:""}\n\nIngresá a la app y usá el código para unirte.`;
+                            copyText(txt,"adminShare_"+t.id);
+                          }} style={c.btnShareFull}>
+                            {copied==="adminShare_"+t.id?"✅ Copiado":"📲 Compartir invitación"}
+                          </button>
+                          {/* Pending approvals */}
+                          {pending>0&&(
+                            <div style={{marginTop:"0.75rem"}}>
+                              <div style={{fontSize:"0.7rem",fontWeight:"700",letterSpacing:"0.08em",color:"#E09600",textTransform:"uppercase",marginBottom:"0.4rem"}}>Solicitudes pendientes</div>
+                              {t.members.filter(m=>m.status==="pending").map(m=>(
+                                <div key={m.id} style={c.pendingRow}>
+                                  <Av name={m.name}/>
+                                  <span style={{flex:1,fontSize:"0.85rem"}}>{m.name}</span>
+                                  <button onClick={()=>approveM(t.id,m.id)} style={c.btnApprove}>✓ Aprobar</button>
+                                  <button onClick={()=>rejectM(t.id,m.id)} style={c.btnReject}>✗</button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* ── RESULTADOS ── */}
+                {adminTab==="resultados" && (
+                  <div>
+                    <p style={{fontSize:"0.82rem",color:"#5A5A6A",marginBottom:"0.75rem"}}>
+                      Cargá el resultado de cada partido para que se calculen los puntos automáticamente.
+                    </p>
+                    <div style={c.adminGrpTabs}>
+                      {Object.keys(GROUPS).map(g=>(
+                        <button key={g} onClick={()=>setAdminGrp(g)} style={{...c.adminGrpTab,...(adminGrp===g?c.adminGrpTabA:{})}}>{g}</button>
+                      ))}
+                    </div>
+                    {GROUPS[adminGrp].matches.map(m=>(
+                      <div key={m.id} style={c.adminMatchRow}>
+                        <span style={{fontSize:"0.7rem",color:"#555",minWidth:"40px"}}>{m.date}</span>
+                        <span style={{flex:1,fontSize:"0.78rem"}}>{FLAGS[m.home]||"🏳️"} {m.home}</span>
+                        <input type="number" min="0" max="20" style={c.scoreIn}
+                          value={globalResults[m.id]?.homeGoals??""}
+                          placeholder="?" onChange={e=>setGlobalResults(r=>({...r,[m.id]:{...r[m.id],homeGoals:parseInt(e.target.value)||0}}))}/>
+                        <span style={{color:"#444",fontWeight:"700",margin:"0 3px"}}>-</span>
+                        <input type="number" min="0" max="20" style={c.scoreIn}
+                          value={globalResults[m.id]?.awayGoals??""}
+                          placeholder="?" onChange={e=>setGlobalResults(r=>({...r,[m.id]:{...r[m.id],awayGoals:parseInt(e.target.value)||0}}))}/>
+                        <span style={{flex:1,fontSize:"0.78rem",textAlign:"right"}}>{m.away} {FLAGS[m.away]||"🏳️"}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* ── STATS ── */}
+                {adminTab==="stats" && (
+                  <div>
+                    <div style={c.statsGrid}>
+                      {[
+                        {l:"💰 Ingresos totales",v:`$${totalRevenue.toLocaleString()}`,big:true},
+                        {l:"👤 Usuarios pagos",v:allUsers.filter(u=>u.paid).length},
+                        {l:"⏳ Pagos pendientes",v:pendingUsers.length,warn:pendingUsers.length>0},
+                        {l:"🏟 Torneos activos",v:tournaments.length},
+                        {l:"🔒 Cerrados",v:tournaments.filter(t=>t.type==="closed").length},
+                        {l:"🌐 Abiertos",v:tournaments.filter(t=>t.type==="open").length},
+                        {l:"📊 Starter",v:allUsers.filter(u=>u.plan===1&&u.paid).length},
+                        {l:"⭐ Pro",v:allUsers.filter(u=>u.plan===2&&u.paid).length},
+                        {l:"🚀 Max",v:allUsers.filter(u=>u.plan===3&&u.paid).length},
+                      ].map(st=>(
+                        <div key={st.l} style={{...c.statCard,...(st.big?c.statCardBig:{})}}>
+                          <div style={{...c.statCardVal,...(st.warn?{color:"#E09600"}:{}),(st.big?{color:"#F5C842"}:{})}}>{st.v}</div>
+                          <div style={c.statCardLbl}>{st.l}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{marginTop:"2rem",paddingTop:"1.25rem",borderTop:"1px solid rgba(255,255,255,0.06)"}}>
+                      <div style={{fontSize:"0.78rem",color:"#5A5A6A",marginBottom:"0.75rem"}}>Zona de peligro</div>
+                      <button onClick={resetAccount} style={{...c.btnDemo,color:"#E06060",borderColor:"rgba(224,96,96,0.2)"}}>
+                        🗑 Borrar todos los datos de la app (reset completo)
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── SUB-COMPONENTS ──────────────────────────────────────────────────────────
+function MatchCard({match,value,real,onChange}) {
+  const sign=value?.sign;
+  const hg=value?.homeGoals??"", ag=value?.awayGoals??"";
+  let pts=null;
+  if(real&&sign) pts=calcPts(value,real);
+  const bc=pts===3?"rgba(76,217,123,0.4)":pts===1?"rgba(245,200,66,0.35)":pts===0&&real?"rgba(224,96,96,0.3)":sign?"rgba(245,200,66,0.2)":"rgba(255,255,255,0.06)";
+  return (
+    <div style={{...c.mCard,borderColor:bc}}>
+      <div style={c.mMeta}>
+        <span style={c.mDate}>{match.date}</span>
+        <span style={{flex:1,fontSize:"0.65rem",color:"#3A3A4A"}}>📍 {match.sede}</span>
+        {pts!==null&&<span style={{fontSize:"0.7rem",fontWeight:"700",color:pts===3?"#4CD97B":pts===1?"#F5C842":"#E06060"}}>{pts===3?"✅+3":pts===1?"⭐+1":"❌0"}</span>}
+      </div>
+      <div style={c.mRow}>
+        <span style={c.mTeam}>{FLAGS[match.home]||"🏳️"} {match.home}</span>
+        <div style={c.mBtns}>
+          {["1","X","2"].map(s=>(
+            <button key={s} onClick={()=>onChange({...value,sign:s})}
+              style={{...c.sBtn,...(sign===s?c.sBtnA:{})}}>{s}</button>
+          ))}
+        </div>
+        <span style={{...c.mTeam,textAlign:"right"}}>{match.away} {FLAGS[match.away]||"🏳️"}</span>
+      </div>
+      {sign&&(
+        <div style={c.scoreRow}>
+          <span style={{fontSize:"0.68rem",color:"#4A4A55"}}>Marcador <span style={{opacity:0.6}}>(opcional · +2 pts)</span></span>
+          <div style={{display:"flex",alignItems:"center",gap:"4px"}}>
+            <input type="number" min="0" max="20" style={c.scoreIn} value={hg} placeholder="?"
+              onChange={e=>onChange({...value,homeGoals:e.target.value})}/>
+            <span style={{color:"#3A3A4A",fontWeight:"700"}}>-</span>
+            <input type="number" min="0" max="20" style={c.scoreIn} value={ag} placeholder="?"
+              onChange={e=>onChange({...value,awayGoals:e.target.value})}/>
+          </div>
+        </div>
+      )}
+      {real&&<div style={{textAlign:"center",fontSize:"0.68rem",color:"#444",borderTop:"1px solid rgba(255,255,255,0.04)",paddingTop:"0.35rem",marginTop:"0.35rem"}}>Resultado real: <strong style={{color:"#fff"}}>{real.homeGoals}-{real.awayGoals}</strong></div>}
+    </div>
+  );
+}
+
+function TCard({t,userId,onOpen}) {
+  const approved=t.members.filter(m=>m.status==="approved").length;
+  const pending=t.members.filter(m=>m.status==="pending").length;
+  return (
+    <div style={c.tCard} onClick={onOpen}>
+      <div style={c.tCardTop}>
+        <div style={c.tCardName}>{t.name}</div>
+        <div style={{display:"flex",gap:"0.3rem",flexShrink:0}}>
+          {pending>0&&<span style={c.pendingBadge}>{pending}⏳</span>}
+          <span style={t.type==="open"?c.openBadge:c.closedBadge}>{t.type==="open"?"🌐":"🔒"}</span>
+        </div>
+      </div>
+      {t.hasPrize&&<div style={c.tCardPrize}>{t.prizeType} — {t.prizeDesc}</div>}
+      <div style={c.tCardMeta}>{approved}{t.maxParticipants?`/${t.maxParticipants}`:""} jugadores · Código: <strong>{t.code}</strong></div>
+    </div>
+  );
+}
+
+function Field({label,value,onChange,placeholder,type}) {
+  return (
+    <div style={c.fg}>
+      {label&&<label style={c.label}>{label}</label>}
+      <input type={type||"text"} style={c.input} value={value} placeholder={placeholder||""}
+        onChange={e=>onChange(e.target.value)}/>
+    </div>
+  );
+}
+function Row({l,v,gold}) {
+  return (
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"0.35rem 0"}}>
+      <span style={{fontSize:"0.85rem",color:"#5A5A6A"}}>{l}</span>
+      <span style={{fontWeight:"700",fontSize:gold?"1.3rem":"1rem",color:gold?"#F5C842":"#E8E4D9",fontFamily:gold?"'Syne',sans-serif":"inherit"}}>{v}</span>
+    </div>
+  );
+}
+function InfoBox({l,v,c:color}) {
+  return (
+    <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:"10px",padding:"0.6rem 0.4rem",textAlign:"center"}}>
+      <div style={{fontFamily:"'Syne',sans-serif",fontSize:"0.92rem",fontWeight:"800",color:color||"#E8E4D9",lineHeight:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{v}</div>
+      <div style={{fontSize:"0.58rem",color:"#4A4A55",textTransform:"uppercase",letterSpacing:"0.06em",marginTop:"3px"}}>{l}</div>
+    </div>
+  );
+}
+function Av({name}) {
+  return <div style={c.av}>{name?.[0]?.toUpperCase()||"?"}</div>;
+}
+function Btn({onClick,style,children}) {
+  return <button onClick={onClick} style={{background:"none",border:"none",cursor:"pointer",...style}}>{children}</button>;
+}
+function EmptyState({icon,text,children}) {
+  return (
+    <div style={{textAlign:"center",padding:"2.5rem 1rem"}}>
+      <div style={{fontSize:"2.5rem",marginBottom:"0.6rem"}}>{icon}</div>
+      <p style={{color:"#5A5A6A",fontSize:"0.88rem",marginBottom:"1.25rem",lineHeight:1.55,maxWidth:"280px",margin:"0 auto 1.25rem"}}>{text}</p>
+      {children}
+    </div>
+  );
+}
+
+// ── STYLES ──────────────────────────────────────────────────────────────────
+const gStyles=`
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{background:#0C0F14;overscroll-behavior:none;}
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;}
+  button:active{transform:scale(0.97);}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+`;
+const c={
+  root:{minHeight:"100vh",background:"#0C0F14",fontFamily:"'DM Sans',sans-serif",color:"#E8E4D9",maxWidth:"480px",margin:"0 auto"},
+  fade:{animation:"fadeUp 0.3s ease"},
+  pad:{padding:"1.25rem 1rem"},
+  gold:{color:"#F5C842"},
+  nav:{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:"480px",background:"rgba(12,15,20,0.97)",backdropFilter:"blur(20px)",borderTop:"1px solid rgba(255,255,255,0.06)",display:"flex",zIndex:100,paddingBottom:"env(safe-area-inset-bottom,0)"},
+  nb:{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"0.65rem 0.25rem",background:"none",border:"none",color:"#4A4A55",cursor:"pointer",gap:"2px"},
+  nba:{color:"#F5C842"},
+  ni:{fontSize:"1.25rem"},
+  nl:{fontSize:"0.6rem",letterSpacing:"0.04em",fontWeight:"600"},
+  // LANDING
+  hero:{background:"linear-gradient(160deg,#141820,#0C0F14 70%)",padding:"2.5rem 1.5rem 1.5rem",textAlign:"center"},
+  heroBall:{fontSize:"3rem",display:"block",marginBottom:"0.75rem"},
+  heroTitle:{fontFamily:"'Syne',sans-serif",fontSize:"clamp(2.8rem,12vw,4.5rem)",fontWeight:"800",lineHeight:1,letterSpacing:"-0.03em",marginBottom:"0.6rem"},
+  heroSub:{fontSize:"0.85rem",color:"#5A5A6A",marginBottom:"0.6rem"},
+  heroDates:{display:"inline-block",background:"rgba(245,200,66,0.08)",border:"1px solid rgba(245,200,66,0.2)",color:"#F5C842",fontSize:"0.72rem",padding:"0.3rem 0.8rem",borderRadius:"50px"},
+  featureCard:{display:"flex",alignItems:"flex-start",gap:"0.85rem",padding:"0.85rem",background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:"12px",marginBottom:"0.5rem"},
+  featureIcon:{fontSize:"1.4rem",flexShrink:0,marginTop:"2px"},
+  featureTitle:{fontWeight:"700",fontSize:"0.9rem",marginBottom:"0.18rem"},
+  featureSub:{fontSize:"0.78rem",color:"#5A5A6A",lineHeight:1.4},
+  sectionLabel:{fontSize:"0.68rem",fontWeight:"700",letterSpacing:"0.12em",color:"#4A4A55",textTransform:"uppercase",marginBottom:"0.65rem",marginTop:"1.1rem"},
+  planCard:{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:"12px",padding:"0.85rem 1rem",marginBottom:"0.5rem",position:"relative"},
+  planFeatured:{background:"rgba(245,200,66,0.05)",border:"1px solid rgba(245,200,66,0.3)"},
+  planBadge:{position:"absolute",top:"-10px",left:"1rem",background:"#F5C842",color:"#0C0F14",fontSize:"0.62rem",fontWeight:"800",padding:"0.18rem 0.55rem",borderRadius:"50px"},
+  planRow:{display:"flex",justifyContent:"space-between",alignItems:"center"},
+  planName:{fontWeight:"700",fontSize:"0.9rem"},
+  planDesc:{fontSize:"0.73rem",color:"#5A5A6A",marginTop:"2px"},
+  planPrice:{fontFamily:"'Syne',sans-serif",fontSize:"1.25rem",fontWeight:"800",color:"#F5C842"},
+  // PAGE
+  pageTitle:{fontFamily:"'Syne',sans-serif",fontSize:"1.5rem",fontWeight:"800",letterSpacing:"-0.02em",marginBottom:"0.2rem"},
+  pageSub:{fontSize:"0.83rem",color:"#5A5A6A",marginBottom:"1.1rem"},
+  backBtn:{color:"#5A5A6A",fontSize:"0.83rem",padding:"0 0 0.75rem",display:"block"},
+  // FORMS
+  fg:{marginBottom:"1rem"},
+  label:{display:"block",fontSize:"0.7rem",fontWeight:"600",letterSpacing:"0.08em",color:"#7A7A8A",textTransform:"uppercase",marginBottom:"0.35rem"},
+  input:{width:"100%",background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",color:"#E8E4D9",padding:"0.82rem 0.9rem",borderRadius:"10px",fontSize:"0.95rem",fontFamily:"'DM Sans',sans-serif",outline:"none"},
+  planGrid:{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"0.45rem"},
+  planOpt:{background:"rgba(255,255,255,0.04)",border:"2px solid rgba(255,255,255,0.08)",borderRadius:"10px",padding:"0.7rem 0.35rem",cursor:"pointer",textAlign:"center",display:"flex",flexDirection:"column",gap:"0.18rem"},
+  planOptA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842"},
+  planOptName:{fontWeight:"700",fontSize:"0.82rem"},
+  planOptDesc:{fontSize:"0.62rem",color:"#5A5A6A"},
+  planOptPrice:{fontFamily:"'Syne',sans-serif",fontSize:"0.92rem",fontWeight:"800",color:"#F5C842",marginTop:"0.15rem"},
+  planNote:{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:"8px",padding:"0.65rem 0.8rem",fontSize:"0.78rem",color:"#7A7A8A",lineHeight:1.5,marginBottom:"1rem"},
+  // BUTTONS
+  btnPrimary:{width:"100%",background:"linear-gradient(135deg,#F5C842,#D4A017)",color:"#0C0F14",fontWeight:"800",padding:"0.95rem",border:"none",borderRadius:"12px",cursor:"pointer",fontSize:"0.97rem",fontFamily:"'Syne',sans-serif",letterSpacing:"0.02em",display:"block"},
+  btnWA:{width:"100%",background:"linear-gradient(135deg,#25D366,#128C7E)",color:"white",fontWeight:"700",padding:"0.95rem",border:"none",borderRadius:"12px",cursor:"pointer",fontSize:"0.95rem",fontFamily:"'DM Sans',sans-serif",display:"flex",alignItems:"center",justifyContent:"center",gap:"0.5rem"},
+  btnWASmall:{background:"rgba(37,211,102,0.1)",border:"1px solid rgba(37,211,102,0.25)",color:"#25D366",padding:"0.3rem 0.55rem",borderRadius:"6px",cursor:"pointer",fontSize:"0.9rem"},
+  btnSmall:{background:"rgba(245,200,66,0.1)",border:"1px solid rgba(245,200,66,0.3)",color:"#F5C842",padding:"0.45rem 0.9rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.82rem",fontWeight:"700",fontFamily:"'DM Sans',sans-serif"},
+  btnSave:{background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.1)",color:"#E8E4D9",padding:"0.4rem 0.85rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.8rem",fontWeight:"600",fontFamily:"'DM Sans',sans-serif"},
+  btnSaveOk:{background:"rgba(76,217,123,0.12)",borderColor:"#4CD97B",color:"#4CD97B"},
+  btnApprove:{background:"rgba(76,217,123,0.1)",border:"1px solid rgba(76,217,123,0.3)",color:"#4CD97B",padding:"0.38rem 0.7rem",borderRadius:"6px",cursor:"pointer",fontSize:"0.78rem",fontFamily:"'DM Sans',sans-serif"},
+  btnReject:{background:"rgba(224,96,96,0.08)",border:"1px solid rgba(224,96,96,0.2)",color:"#E06060",padding:"0.38rem 0.6rem",borderRadius:"6px",cursor:"pointer",fontSize:"0.78rem",marginLeft:"0.35rem",fontFamily:"'DM Sans',sans-serif"},
+  btnConfirm:{background:"rgba(76,217,123,0.1)",border:"1px solid rgba(76,217,123,0.3)",color:"#4CD97B",padding:"0.38rem 0.7rem",borderRadius:"6px",cursor:"pointer",fontSize:"0.76rem",fontFamily:"'DM Sans',sans-serif",whiteSpace:"nowrap"},
+  btnDemo:{width:"100%",background:"none",border:"1px dashed rgba(255,255,255,0.08)",color:"#3A3A4A",padding:"0.55rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.72rem",marginTop:"0.85rem",fontFamily:"'DM Sans',sans-serif"},
+  toggleBtn:{flex:1,background:"rgba(255,255,255,0.04)",border:"2px solid rgba(255,255,255,0.08)",color:"#7A7A8A",padding:"0.6rem 0.5rem",borderRadius:"9px",cursor:"pointer",fontSize:"0.82rem",fontFamily:"'DM Sans',sans-serif",fontWeight:"600"},
+  toggleBtnA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842",color:"#F5C842"},
+  btnShare:{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",color:"#E8E4D9",padding:"0.48rem 0.75rem",borderRadius:"8px",cursor:"pointer",fontSize:"1rem",flexShrink:0},
+  btnShareFull:{width:"100%",background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.09)",color:"#B0B0B0",padding:"0.55rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.8rem",fontFamily:"'DM Sans',sans-serif",marginTop:"0.75rem"},
+  btnDelete:{background:"rgba(224,96,96,0.07)",border:"1px solid rgba(224,96,96,0.18)",color:"#E06060",padding:"0.38rem 0.6rem",borderRadius:"6px",cursor:"pointer",fontSize:"0.88rem",flexShrink:0},
+  shareBtn:{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",color:"#E8E4D9",padding:"0.5rem 0.75rem",borderRadius:"8px",cursor:"pointer",fontSize:"1rem",flexShrink:0},
+  toggleBtn:{flex:1,background:"rgba(255,255,255,0.04)",border:"2px solid rgba(255,255,255,0.08)",color:"#7A7A8A",padding:"0.6rem 0.5rem",borderRadius:"9px",cursor:"pointer",fontSize:"0.82rem",fontFamily:"'DM Sans',sans-serif",fontWeight:"600"},
+  toggleBtnA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842",color:"#F5C842"},
+  // PAYMENT
+  payBox:{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:"12px",padding:"1rem",marginBottom:"1rem"},
+  aliasBox:{background:"rgba(245,200,66,0.06)",border:"1px solid rgba(245,200,66,0.2)",borderRadius:"12px",padding:"0.9rem",marginBottom:"1rem"},
+  aliasLbl:{fontSize:"0.65rem",fontWeight:"700",letterSpacing:"0.1em",color:"#F5C842",textTransform:"uppercase",marginBottom:"0.4rem"},
+  aliasRow:{display:"flex",alignItems:"center",gap:"0.7rem"},
+  aliasVal:{fontFamily:"'Syne',sans-serif",fontSize:"1.05rem",fontWeight:"800",color:"#F5C842",flex:1,letterSpacing:"0.02em"},
+  copyBtn:{background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:"8px",padding:"0.42rem 0.6rem",cursor:"pointer",fontSize:"0.95rem"},
+  copiedMsg:{fontSize:"0.73rem",color:"#4CD97B",marginTop:"0.3rem"},
+  step:{display:"flex",alignItems:"flex-start",gap:"0.65rem",padding:"0.55rem 0",borderBottom:"1px solid rgba(255,255,255,0.04)"},
+  stepNum:{width:"22px",height:"22px",background:"rgba(245,200,66,0.1)",border:"1px solid rgba(245,200,66,0.25)",borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"0.72rem",fontWeight:"700",color:"#F5C842",flexShrink:0},
+  stepTxt:{fontSize:"0.85rem",color:"#C0BDB0",lineHeight:1.4,paddingTop:"1px"},
+  payNote:{fontSize:"0.75rem",color:"#4A4A55",textAlign:"center",marginTop:"0.7rem",lineHeight:1.5},
+  // PRODE
+  prodeBar:{background:"rgba(12,15,20,0.96)",padding:"0.9rem 1rem",position:"sticky",top:0,zIndex:10,borderBottom:"1px solid rgba(255,255,255,0.05)"},
+  prodeBarTop:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"0.4rem"},
+  prodeBarTitle:{fontFamily:"'Syne',sans-serif",fontWeight:"700",fontSize:"0.92rem"},
+  prodeBarSub:{fontSize:"0.7rem",color:"#5A5A6A"},
+  progBar:{height:"3px",background:"rgba(255,255,255,0.06)",borderRadius:"99px",overflow:"hidden"},
+  progFill:{height:"100%",background:"linear-gradient(90deg,#F5C842,#D4A017)",borderRadius:"99px",transition:"width 0.3s"},
+  grpTabsWrap:{display:"flex",gap:"0.3rem",overflowX:"auto",padding:"0.65rem 1rem 0.4rem",scrollbarWidth:"none"},
+  grpTab:{flexShrink:0,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.07)",color:"#5A5A6A",padding:"0.35rem 0.6rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.73rem",fontFamily:"'DM Sans',sans-serif",display:"flex",alignItems:"center",gap:"2px"},
+  grpTabA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842",color:"#F5C842"},
+  grpHeader:{marginBottom:"0.75rem"},
+  grpTitle:{fontFamily:"'Syne',sans-serif",fontSize:"1.1rem",fontWeight:"800"},
+  grpTeams:{display:"block",fontSize:"0.72rem",color:"#5A5A6A",marginTop:"0.2rem"},
+  // MATCH CARD
+  mCard:{background:"rgba(255,255,255,0.025)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:"12px",padding:"0.8rem",marginBottom:"0.55rem",transition:"border-color 0.2s"},
+  mMeta:{display:"flex",alignItems:"center",gap:"0.4rem",marginBottom:"0.5rem"},
+  mDate:{fontSize:"0.67rem",fontWeight:"700",color:"#4A4A55"},
+  mRow:{display:"flex",alignItems:"center",gap:"0.4rem"},
+  mTeam:{flex:1,fontSize:"0.82rem",fontWeight:"500",lineHeight:1.25},
+  mBtns:{display:"flex",gap:"0.27rem",flexShrink:0},
+  sBtn:{width:"36px",height:"36px",background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",color:"#5A5A6A",borderRadius:"8px",cursor:"pointer",fontSize:"0.88rem",fontWeight:"700",fontFamily:"'Syne',sans-serif",display:"flex",alignItems:"center",justifyContent:"center"},
+  sBtnA:{background:"rgba(245,200,66,0.14)",borderColor:"#F5C842",color:"#F5C842"},
+  scoreRow:{marginTop:"0.5rem",display:"flex",alignItems:"center",justifyContent:"space-between",borderTop:"1px solid rgba(255,255,255,0.04)",paddingTop:"0.48rem"},
+  scoreIn:{width:"38px",height:"34px",background:"rgba(255,255,255,0.06)",border:"1px solid rgba(245,200,66,0.2)",color:"#F5C842",borderRadius:"7px",textAlign:"center",fontSize:"0.9rem",fontWeight:"700",fontFamily:"'Syne',sans-serif",outline:"none"},
+  // TOURNAMENTS
+  tabs:{display:"flex",gap:"0.35rem",marginBottom:"1rem"},
+  tab:{flex:1,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.07)",color:"#5A5A6A",padding:"0.52rem 0.3rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.78rem",fontFamily:"'DM Sans',sans-serif"},
+  tabA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842",color:"#F5C842"},
+  tCard:{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:"12px",padding:"0.9rem",marginBottom:"0.55rem",cursor:"pointer"},
+  tCardTop:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"0.3rem",gap:"0.5rem"},
+  tCardName:{fontWeight:"700",fontSize:"0.9rem",flex:1},
+  tCardPrize:{fontSize:"0.78rem",color:"#9A9A9A",marginBottom:"0.2rem"},
+  tCardMeta:{fontSize:"0.7rem",color:"#4A4A55"},
+  openBadge:{background:"rgba(76,217,123,0.1)",color:"#4CD97B",fontSize:"0.62rem",padding:"0.12rem 0.4rem",borderRadius:"4px",fontWeight:"700",whiteSpace:"nowrap"},
+  closedBadge:{background:"rgba(245,200,66,0.08)",color:"#F5C842",fontSize:"0.62rem",padding:"0.12rem 0.4rem",borderRadius:"4px",fontWeight:"700",whiteSpace:"nowrap"},
+  pendingBadge:{background:"rgba(224,150,0,0.1)",color:"#E09600",fontSize:"0.62rem",padding:"0.12rem 0.4rem",borderRadius:"4px",fontWeight:"700"},
+  prizeBadge:{background:"rgba(76,217,123,0.08)",color:"#4CD97B",fontSize:"0.62rem",padding:"0.12rem 0.4rem",borderRadius:"4px",fontWeight:"700"},
+  // TOURNAMENT DETAIL
+  tDetailHead:{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:"1rem",gap:"0.5rem"},
+  tStatGrid:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"0.4rem",marginBottom:"1.1rem"},
+  prizeBox:{background:"rgba(76,217,123,0.04)",border:"1px solid rgba(76,217,123,0.15)",borderRadius:"12px",padding:"0.9rem",marginBottom:"1rem"},
+  prizeLbl:{fontSize:"0.62rem",fontWeight:"700",letterSpacing:"0.1em",color:"#4CD97B",textTransform:"uppercase",marginBottom:"0.35rem"},
+  prizeType:{fontWeight:"700",fontSize:"0.95rem",marginBottom:"0.2rem"},
+  prizeDesc:{fontSize:"0.85rem",color:"#C0C0B0",marginBottom:"0.4rem"},
+  prizeDisc:{fontSize:"0.7rem",color:"#4A4A55",lineHeight:1.45},
+  pendingBox:{background:"rgba(245,200,66,0.04)",border:"1px solid rgba(245,200,66,0.15)",borderRadius:"10px",padding:"0.8rem",marginBottom:"0.85rem"},
+  pendingRow:{display:"flex",alignItems:"center",gap:"0.5rem",paddingBottom:"0.4rem"},
+  // RANKING
+  rankRow:{display:"flex",alignItems:"center",gap:"0.62rem",background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:"12px",padding:"0.75rem",marginBottom:"0.45rem"},
+  rankFirst:{background:"rgba(245,200,66,0.06)",borderColor:"rgba(245,200,66,0.25)"},
+  rankPos:{width:"24px",textAlign:"center",fontSize:"1rem"},
+  rankPts:{fontFamily:"'Syne',sans-serif",fontSize:"1rem",fontWeight:"800",color:"#F5C842"},
+  av:{width:"30px",height:"30px",background:"rgba(245,200,66,0.1)",borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"0.78rem",fontWeight:"700",color:"#F5C842",flexShrink:0},
+  // ADMIN
+  adminTabs:{display:"flex",gap:"0.3rem",marginBottom:"1.1rem"},
+  adminTab:{flex:1,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.07)",color:"#5A5A6A",padding:"0.55rem 0.2rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.73rem",fontFamily:"'DM Sans',sans-serif",textAlign:"center"},
+  adminTabA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842",color:"#F5C842"},
+  alertBox:{background:"rgba(224,150,0,0.08)",border:"1px solid rgba(224,150,0,0.25)",borderRadius:"8px",padding:"0.6rem 0.8rem",fontSize:"0.8rem",color:"#E09600",marginBottom:"0.8rem"},
+  adminPayRow:{display:"flex",alignItems:"center",gap:"0.6rem",padding:"0.65rem 0",borderBottom:"1px solid rgba(255,255,255,0.04)"},
+  // ADMIN TOURNAMENTS
+  createBox:{background:"rgba(245,200,66,0.03)",border:"1px solid rgba(245,200,66,0.15)",borderRadius:"14px",padding:"1.1rem",marginBottom:"1.1rem"},
+  createBoxTitle:{fontFamily:"'Syne',sans-serif",fontSize:"1rem",fontWeight:"700",marginBottom:"1rem",color:"#F5C842"},
+  typeGrid:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.55rem",marginBottom:"0.1rem"},
+  typeBtn:{background:"rgba(255,255,255,0.04)",border:"2px solid rgba(255,255,255,0.08)",borderRadius:"12px",padding:"0.85rem 0.65rem",cursor:"pointer",textAlign:"left",display:"flex",flexDirection:"column",gap:"0.25rem"},
+  typeBtnA:{background:"rgba(245,200,66,0.07)",borderColor:"#F5C842"},
+  typeBtnTitle:{fontWeight:"700",fontSize:"0.88rem",color:"#E8E4D9"},
+  typeBtnDesc:{fontSize:"0.7rem",color:"#5A5A6A",lineHeight:1.35},
+  prizeTypeGrid:{display:"flex",flexWrap:"wrap",gap:"0.35rem"},
+  prizeTypeBtn:{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",color:"#9A9A9A",padding:"0.38rem 0.65rem",borderRadius:"8px",cursor:"pointer",fontSize:"0.78rem",fontFamily:"'DM Sans',sans-serif"},
+  prizeTypeBtnA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842",color:"#F5C842"},
+  prizeNote:{background:"rgba(245,200,66,0.04)",border:"1px solid rgba(245,200,66,0.12)",borderRadius:"8px",padding:"0.65rem 0.75rem",fontSize:"0.76rem",color:"#7A7060",lineHeight:1.5,marginBottom:"0.9rem"},
+  adminTCard:{background:"rgba(255,255,255,0.025)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:"12px",padding:"0.9rem",marginBottom:"0.65rem"},
+  adminTCardTop:{display:"flex",alignItems:"flex-start",justifyContent:"space-between",marginBottom:"0.6rem",gap:"0.5rem"},
+  adminTCardBody:{display:"flex",gap:"1rem",marginBottom:"0.5rem"},
+  adminTStat:{display:"flex",flexDirection:"column"},
+  adminTStatV:{fontFamily:"'Syne',sans-serif",fontSize:"1rem",fontWeight:"800"},
+  adminTStatL:{fontSize:"0.62rem",color:"#4A4A55",textTransform:"uppercase",letterSpacing:"0.06em"},
+  adminGrpTabs:{display:"flex",flexWrap:"wrap",gap:"0.3rem",marginBottom:"0.75rem"},
+  adminGrpTab:{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.07)",color:"#5A5A6A",padding:"0.3rem 0.55rem",borderRadius:"6px",cursor:"pointer",fontSize:"0.75rem",fontFamily:"'DM Sans',sans-serif"},
+  adminGrpTabA:{background:"rgba(245,200,66,0.1)",borderColor:"#F5C842",color:"#F5C842"},
+  adminMatchRow:{display:"flex",alignItems:"center",gap:"0.38rem",padding:"0.42rem 0",borderBottom:"1px solid rgba(255,255,255,0.04)"},
+  // STATS
+  statsGrid:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"0.6rem"},
+  statCard:{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:"10px",padding:"0.75rem 0.65rem",textAlign:"center"},
+  statCardBig:{gridColumn:"1/-1",background:"rgba(245,200,66,0.05)",borderColor:"rgba(245,200,66,0.2)"},
+  statCardVal:{fontFamily:"'Syne',sans-serif",fontSize:"1.4rem",fontWeight:"800",color:"#E8E4D9",lineHeight:1},
+  statCardLbl:{fontSize:"0.65rem",color:"#5A5A6A",marginTop:"4px",lineHeight:1.3},
+  // MISC
+  infoBox:{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:"10px",padding:"0.8rem",fontSize:"0.82rem",color:"#5A5A6A",lineHeight:1.55},
+  errorBox:{background:"rgba(224,96,96,0.07)",border:"1px solid rgba(224,96,96,0.2)",borderRadius:"8px",padding:"0.55rem 0.8rem",fontSize:"0.8rem",color:"#E06060",marginBottom:"0.7rem"},
+};
